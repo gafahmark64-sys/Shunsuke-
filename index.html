@@ -11,9 +11,16 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">S</span><div><strong>SHUNSUKE</strong><small>PERSONAL ASSISTANT</small></div></div>
-    <span class="status"><i></i> LOCAL MODE</span>
+    <div class="brand">
+      <span class="brand-mark">S</span>
+      <div><strong>SHUNSUKE</strong><small>PERSONAL ASSISTANT</small></div>
+    </div>
+    <div class="header-actions">
+      <button id="installBtn" class="install-btn" type="button">↓ Install</button>
+      <span class="status"><i></i> LOCAL MODE</span>
+    </div>
   </header>
+
   <main>
     <section class="hero">
       <p class="eyebrow">YOUR SPACE. YOUR CONTROL.</p>
@@ -79,7 +86,50 @@
       <p class="muted small">SHUNSUKE starter • Android integration is a separate development phase.</p>
     </section>
   </main>
+
   <footer>SHUNSUKE <span>BUILD 0.1 • OFFLINE FOUNDATION</span></footer>
+
   <script src="app.js"></script>
+  <script>
+    let installPrompt = null;
+    const installBtn = document.getElementById("installBtn");
+
+    window.addEventListener("beforeinstallprompt", (event) => {
+      event.preventDefault();
+      installPrompt = event;
+      installBtn.textContent = "↓ Install";
+      installBtn.disabled = false;
+    });
+
+    window.addEventListener("appinstalled", () => {
+      installPrompt = null;
+      installBtn.textContent = "✓ Installed";
+      installBtn.disabled = true;
+    });
+
+    if (window.matchMedia("(display-mode: standalone)").matches ||
+        window.navigator.standalone === true) {
+      installBtn.textContent = "✓ Installed";
+      installBtn.disabled = true;
+    }
+
+    installBtn.addEventListener("click", async () => {
+      if (installPrompt) {
+        installPrompt.prompt();
+        const result = await installPrompt.userChoice;
+        if (result.outcome === "accepted") {
+          installBtn.textContent = "Installing…";
+        }
+        installPrompt = null;
+      } else {
+        alert(
+          "SHUNSUKE installation is not available in this browser yet. " +
+          "Open the browser menu and choose Install app or Add to Home screen. " +
+          "If no install option appears, the app's installation requirements " +
+          "may not yet be satisfied."
+        );
+      }
+    });
+  </script>
 </body>
 </html>
