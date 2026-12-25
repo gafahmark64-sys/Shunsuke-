@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090909">
+  <meta name="description" content="SHUNSUKE — your private, offline-first personal assistant.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <title>SHUNSUKE</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">S</span><div><strong>SHUNSUKE</strong><small>PERSONAL ASSISTANT</small></div></div>
+    <span class="status"><i></i> LOCAL MODE</span>
+  </header>
+  <main>
+    <section class="hero">
+      <p class="eyebrow">YOUR SPACE. YOUR CONTROL.</p>
+      <h1>Good day.</h1>
+      <p class="muted">Your notes and tasks stay on this device in this starter version.</p>
+      <div class="command">
+        <label for="commandInput">QUICK COMMAND</label>
+        <div class="command-row">
+          <input id="commandInput" autocomplete="off" placeholder="Try: show tasks or save note: ...">
+          <button id="runCommand">Run</button>
+        </div>
+        <button class="voice-btn" id="voiceBtn" type="button">🎙 Voice input (if supported)</button>
+        <p class="hint" id="commandHint" aria-live="polite">Commands: “show tasks”, “show notes”, or “save note: your text”.</p>
+      </div>
+    </section>
+
+    <nav class="tabs" aria-label="Sections">
+      <button class="tab active" data-tab="home">Home</button>
+      <button class="tab" data-tab="memory">Memory <span id="noteCount">0</span></button>
+      <button class="tab" data-tab="tasks">Tasks <span id="taskCount">0</span></button>
+      <button class="tab" data-tab="settings">Settings</button>
+    </nav>
+
+    <section id="home" class="panel">
+      <div class="section-heading"><div><p class="eyebrow">OVERVIEW</p><h2>Your workspace</h2></div></div>
+      <div class="stats">
+        <article class="stat"><span>Saved notes</span><strong id="homeNotes">0</strong></article>
+        <article class="stat"><span>Open tasks</span><strong id="homeTasks">0</strong></article>
+      </div>
+      <div class="quick-grid">
+        <button class="quick-card" data-open="memory"><b>＋</b><span>Save a note</span><small>Keep an idea close</small></button>
+        <button class="quick-card" data-open="tasks"><b>✓</b><span>New task</span><small>Plan your next step</small></button>
+      </div>
+      <p class="notice">This is the first offline foundation. It does not yet control Android apps or device settings.</p>
+    </section>
+
+    <section id="memory" class="panel hidden">
+      <div class="section-heading"><div><p class="eyebrow">PRIVATE NOTES</p><h2>Memory</h2></div></div>
+      <form id="noteForm" class="entry-form">
+        <label for="noteInput">New note</label>
+        <textarea id="noteInput" rows="3" maxlength="3000" placeholder="Write something worth keeping…"></textarea>
+        <button type="submit">Save note</button>
+      </form>
+      <div id="notesList" class="items"></div>
+    </section>
+
+    <section id="tasks" class="panel hidden">
+      <div class="section-heading"><div><p class="eyebrow">STAY ORGANIZED</p><h2>Tasks</h2></div></div>
+      <form id="taskForm" class="entry-form">
+        <label for="taskInput">New task</label>
+        <div class="command-row"><input id="taskInput" maxlength="180" placeholder="What needs doing?"><button type="submit">Add</button></div>
+      </form>
+      <div id="tasksList" class="items"></div>
+    </section>
+
+    <section id="settings" class="panel hidden">
+      <div class="section-heading"><div><p class="eyebrow">CONTROL & PRIVACY</p><h2>Settings</h2></div></div>
+      <article class="setting"><div><strong>Local storage</strong><p class="muted">Notes and tasks are saved in this browser on this device.</p></div><span class="pill">ON</span></article>
+      <article class="setting"><div><strong>Preview privacy</strong><p class="muted">Hide note text in the list until you choose to reveal it.</p></div><label class="switch"><input id="hidePreviews" type="checkbox"><span></span></label></article>
+      <article class="setting"><div><strong>Export your data</strong><p class="muted">Download a backup of your notes and tasks.</p></div><button id="exportBtn" class="secondary">Export</button></article>
+      <article class="setting"><div><strong>Clear local data</strong><p class="muted">This permanently clears notes and tasks from this browser.</p></div><button id="clearBtn" class="danger">Clear</button></article>
+      <p class="notice">Important: browser storage is not encrypted. Do not save passwords, banking details, or other highly sensitive information here.</p>
+      <p class="muted small">SHUNSUKE starter • Android integration is a separate development phase.</p>
+    </section>
+  </main>
+  <footer>SHUNSUKE <span>BUILD 0.1 • OFFLINE FOUNDATION</span></footer>
+  <script src="app.js"></script>
+</body>
+</html>
