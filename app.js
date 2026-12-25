@@ -1,38 +1,264 @@
-const $=id=>document.getElementById(id);
-const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
-let notes=read("shunsuke_notes",[]), tasks=read("shunsuke_tasks",[]);
-const save=()=>{localStorage.setItem("shunsuke_notes",JSON.stringify(notes));localStorage.setItem("shunsuke_tasks",JSON.stringify(tasks));render()};
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function showTab(name){document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("hidden",p.id!==name));document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===name))}
-document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
-document.querySelectorAll("[data-open]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.open)));
-$("noteForm").addEventListener("submit",e=>{e.preventDefault();const text=$("noteInput").value.trim();if(!text)return;notes.unshift({id:crypto.randomUUID(),text,created:new Date().toLocaleString()});$("noteInput").value="";save()});
-$("taskForm").addEventListener("submit",e=>{e.preventDefault();const text=$("taskInput").value.trim();if(!text)return;tasks.unshift({id:crypto.randomUUID(),text,done:false,created:new Date().toLocaleString()});$("taskInput").value="";save()});
-function render(){
- $("noteCount").textContent=notes.length;$("taskCount").textContent=tasks.filter(t=>!t.done).length;
- $("homeNotes").textContent=notes.length;$("homeTasks").textContent=tasks.filter(t=>!t.done).length;
- const hide=$("hidePreviews").checked;
- $("notesList").innerHTML=notes.length?notes.map(n=>`<article class="item"><div class="item-main"><p>${hide?"••••••••••••":esc(n.text)}</p><small>${esc(n.created)}</small></div><div class="item-actions"><button data-reveal="${n.id}">Reveal</button><button class="danger" data-del-note="${n.id}">Delete</button></div></article>`).join(""):'<p class="muted">No notes saved yet.</p>';
- $("tasksList").innerHTML=tasks.length?tasks.map(t=>`<article class="item ${t.done?"done":""}"><input class="check" type="checkbox" data-done="${t.id}" ${t.done?"checked":""} aria-label="Complete task"><div class="item-main"><p>${esc(t.text)}</p><small>${esc(t.created)}</small></div><div class="item-actions"><button class="danger" data-del-task="${t.id}">Delete</button></div></article>`).join(""):'<p class="muted">No tasks yet.</p>';
+const $ = (id) => document.getElementById(id);
+
+const read = (key, fallback) => {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return value ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+let notes = read("shunsuke_notes", []);
+let tasks = read("shunsuke_tasks", []);
+
+const makeId = () =>
+  (window.crypto && typeof crypto.randomUUID === "function")
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+
+const save = () => {
+  try {
+    localStorage.setItem("shunsuke_notes", JSON.stringify(notes));
+    localStorage.setItem("shunsuke_tasks", JSON.stringify(tasks));
+    render();
+  } catch {
+    $("commandHint").textContent =
+      "Storage is unavailable or full. Your changes could not be saved.";
+  }
+};
+
+const esc = (value) =>
+  String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[char]));
+
+function showTab(name) {
+  document.querySelectorAll(".panel").forEach((panel) => {
+    panel.classList.toggle("hidden", panel.id !== name);
+  });
+  document.querySelectorAll(".tab").forEach((button) => {
+    button.classList.toggle("active", button.dataset.tab === name);
+  });
 }
-document.addEventListener("click",e=>{
- const delN=e.target.dataset.delNote, delT=e.target.dataset.delTask, reveal=e.target.dataset.reveal;
- if(delN){notes=notes.filter(n=>n.id!==delN);save()}
- if(delT){tasks=tasks.filter(t=>t.id!==delT);save()}
- if(reveal){const n=notes.find(x=>x.id===reveal);if(n)alert(n.text)}
+
+document.querySelectorAll(".tab").forEach((button) => {
+  button.addEventListener("click", () => showTab(button.dataset.tab));
 });
-document.addEventListener("change",e=>{const id=e.target.dataset.done;if(id){const t=tasks.find(x=>x.id===id);if(t){t.done=e.target.checked;save()}}});
-$("hidePreviews").addEventListener("change",render);
-$("exportBtn").addEventListener("click",()=>{const blob=new Blob([JSON.stringify({notes,tasks,exported:new Date().toISOString()},null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="shunsuke-backup.json";a.click();URL.revokeObjectURL(a.href)});
-$("clearBtn").addEventListener("click",()=>{if(confirm("Delete all SHUNSUKE notes and tasks from this browser? This cannot be undone.")){notes=[];tasks=[];save()}});
-function command(){const v=$("commandInput").value.trim();const low=v.toLowerCase();if(!v)return;
- if(low==="show tasks"||low==="open tasks"){showTab("tasks");$("commandHint").textContent=`You have ${tasks.filter(t=>!t.done).length} open task(s).`}
- else if(low==="show notes"||low==="open memory"){showTab("memory");$("commandHint").textContent=`You have ${notes.length} saved note(s).`}
- else if(low.startsWith("save note:")){const text=v.slice(10).trim();if(text){notes.unshift({id:crypto.randomUUID(),text,created:new Date().toLocaleString()});save();showTab("memory");$("commandHint").textContent="Note saved on this device."}else $("commandHint").textContent="Add text after “save note:”.")}
- else $("commandHint").textContent="I don't know that command yet. Try “show tasks”, “show notes”, or “save note: …”.";
- $("commandInput").value="";
+
+document.querySelectorAll("[data-open]").forEach((button) => {
+  button.addEventListener("click", () => showTab(button.dataset.open));
+});
+
+$("noteForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = $("noteInput").value.trim();
+  if (!text) return;
+  notes.unshift({ id: makeId(), text, created: new Date().toLocaleString() });
+  $("noteInput").value = "";
+  save();
+  $("commandHint").textContent = "Note saved on this device.";
+});
+
+$("taskForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const text = $("taskInput").value.trim();
+  if (!text) return;
+  tasks.unshift({
+    id: makeId(), text, done: false, created: new Date().toLocaleString()
+  });
+  $("taskInput").value = "";
+  save();
+});
+
+function render() {
+  $("noteCount").textContent = notes.length;
+  $("taskCount").textContent = tasks.filter((task) => !task.done).length;
+  $("homeNotes").textContent = notes.length;
+  $("homeTasks").textContent = tasks.filter((task) => !task.done).length;
+
+  const hide = $("hidePreviews").checked;
+  $("notesList").innerHTML = notes.length
+    ? notes.map((note) => `
+      <article class="item">
+        <div class="item-main">
+          <p>${hide ? "••••••••••••" : esc(note.text)}</p>
+          <small>${esc(note.created)}</small>
+        </div>
+        <div class="item-actions">
+          <button type="button" data-reveal="${esc(note.id)}">Reveal</button>
+          <button type="button" class="danger" data-del-note="${esc(note.id)}">Delete</button>
+        </div>
+      </article>`).join("")
+    : '<p class="muted">No notes saved yet.</p>';
+
+  $("tasksList").innerHTML = tasks.length
+    ? tasks.map((task) => `
+      <article class="item ${task.done ? "done" : ""}">
+        <input class="check" type="checkbox" data-done="${esc(task.id)}"
+          ${task.done ? "checked" : ""} aria-label="Complete task">
+        <div class="item-main">
+          <p>${esc(task.text)}</p>
+          <small>${esc(task.created)}</small>
+        </div>
+        <div class="item-actions">
+          <button type="button" class="danger" data-del-task="${esc(task.id)}">Delete</button>
+        </div>
+      </article>`).join("")
+    : '<p class="muted">No tasks yet.</p>';
 }
-$("runCommand").addEventListener("click",command);$("commandInput").addEventListener("keydown",e=>{if(e.key==="Enter")command()});
-$("voiceBtn").addEventListener("click",()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$("commandHint").textContent="Voice input is not supported in this browser. You can still type commands.";return}const rec=new SR();rec.lang="en-GH";rec.interimResults=false;rec.onresult=e=>{$("commandInput").value=e.results[0][0].transcript;command()};rec.onerror=()=>{$("commandHint").textContent="Voice input did not work. Please type your command."};rec.start();$("commandHint").textContent="Listening…"});
-if("serviceWorker" in navigator && location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+
+document.addEventListener("click", (event) => {
+  const target = event.target.closest("button");
+  if (!target) return;
+
+  const delNote = target.dataset.delNote;
+  const delTask = target.dataset.delTask;
+  const reveal = target.dataset.reveal;
+
+  if (delNote) {
+    notes = notes.filter((note) => note.id !== delNote);
+    save();
+  }
+  if (delTask) {
+    tasks = tasks.filter((task) => task.id !== delTask);
+    save();
+  }
+  if (reveal) {
+    const note = notes.find((item) => item.id === reveal);
+    if (note) window.alert(note.text);
+  }
+});
+
+document.addEventListener("change", (event) => {
+  const id = event.target.dataset.done;
+  if (!id) return;
+  const task = tasks.find((item) => item.id === id);
+  if (task) {
+    task.done = event.target.checked;
+    save();
+  }
+});
+
+$("hidePreviews").addEventListener("change", render);
+
+$("exportBtn").addEventListener("click", () => {
+  const backup = {
+    notes,
+    tasks,
+    exported: new Date().toISOString()
+  };
+  const blob = new Blob([JSON.stringify(backup, null, 2)], {
+    type: "application/json"
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "shunsuke-backup.json";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+
+$("clearBtn").addEventListener("click", () => {
+  if (window.confirm("Delete all SHUNSUKE notes and tasks from this browser? This cannot be undone.")) {
+    notes = [];
+    tasks = [];
+    save();
+  }
+});
+
+function command() {
+  const input = $("commandInput");
+  const value = input.value.trim();
+  const lower = value.toLowerCase();
+  if (!value) return;
+
+  if (lower === "show tasks" || lower === "open tasks") {
+    showTab("tasks");
+    $("commandHint").textContent =
+      `You have ${tasks.filter((task) => !task.done).length} open task(s).`;
+  } else if (lower === "show notes" || lower === "open memory") {
+    showTab("memory");
+    $("commandHint").textContent = `You have ${notes.length} saved note(s).`;
+  } else if (lower.startsWith("save note:")) {
+    const text = value.slice(10).trim();
+    if (text) {
+      notes.unshift({ id: makeId(), text, created: new Date().toLocaleString() });
+      save();
+      showTab("memory");
+      $("commandHint").textContent = "Note saved on this device.";
+    } else {
+      $("commandHint").textContent = "Add text after “save note:”.";
+    }
+  } else if (lower.startsWith("new task:")) {
+    const text = value.slice(9).trim();
+    if (text) {
+      tasks.unshift({
+        id: makeId(), text, done: false, created: new Date().toLocaleString()
+      });
+      save();
+      showTab("tasks");
+      $("commandHint").textContent = "Task added.";
+    } else {
+      $("commandHint").textContent = "Add text after “new task:”.";
+    }
+  } else {
+    $("commandHint").textContent =
+      "Try “show tasks”, “show notes”, “save note: …”, or “new task: …”.";
+  }
+  input.value = "";
+}
+
+$("runCommand").addEventListener("click", command);
+$("commandInput").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") command();
+});
+
+$("voiceBtn").addEventListener("click", () => {
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    $("commandHint").textContent =
+      "Voice input is not supported here. You can still type commands.";
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+  recognition.lang = "en-GH";
+  recognition.interimResults = false;
+  recognition.onresult = (event) => {
+    $("commandInput").value = event.results[0][0].transcript;
+    command();
+  };
+  recognition.onerror = () => {
+    $("commandHint").textContent =
+      "Voice input did not work. Please type your command.";
+  };
+  recognition.onend = () => {
+    if ($("commandHint").textContent === "Listening…") {
+      $("commandHint").textContent = "Voice input ended. You can type a command.";
+    }
+  };
+
+  try {
+    recognition.start();
+    $("commandHint").textContent = "Listening…";
+  } catch {
+    $("commandHint").textContent =
+      "Voice input could not start. Please type your command.";
+  }
+});
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {
+      $("commandHint").textContent =
+        "App is available online, but offline setup could not be completed.";
+    });
+  });
+}
+
 render();
