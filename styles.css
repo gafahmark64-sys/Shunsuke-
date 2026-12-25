@@ -1,4 +1,3 @@
-
 *{box-sizing:border-box}
 :root{color-scheme:dark;--bg:#090909;--panel:#141414;--line:#29271f;--gold:#c7a35b;--lemon:#d6ef62;--muted:#a8a59c}
 body{margin:0;background:radial-gradient(ellipse at 80% 0%,#252013 0,transparent 38%),var(--bg);color:#f5f1e7;font:16px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
@@ -7,8 +6,8 @@ body{margin:0;background:radial-gradient(ellipse at 80% 0%,#252013 0,transparent
 .brand-mark{width:38px;height:38px;border:1px solid var(--gold);border-radius:11px;display:grid;place-items:center;color:var(--lemon);font-family:Georgia,serif;font-size:25px}
 .brand strong{display:block;letter-spacing:2px;font-size:14px}
 .brand small{display:block;color:var(--gold);font-size:9px;letter-spacing:2px;margin-top:2px}
-.status{font-size:10px;letter-spacing:1px;color:var(--lemon)}
-.status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--lemon);margin-right:6px}
+.status{display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-size:13px;font-weight:800;letter-spacing:1.5px;color:var(--lemon)}
+.status i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--lemon);margin-right:5px;box-shadow:0 0 8px var(--lemon)}
 main{max-width:900px;margin:auto;padding:28px 18px 60px}
 .hero{padding:20px 2px 26px}
 .eyebrow{font-size:10px;letter-spacing:2px;color:var(--gold);font-weight:700;margin:0 0 9px}
@@ -67,38 +66,15 @@ button:active{transform:scale(.98)}
 footer{max-width:900px;margin:auto;padding:20px 18px 30px;border-top:1px solid var(--line);font-size:10px;letter-spacing:2px;color:var(--gold);display:flex;justify-content:space-between}
 footer span{color:#777}
 .small{font-size:11px}
-
-/* SHUNSUKE INSTALL BUTTON AND STATUS LAYOUT */
-.header-actions{
-display:flex;
-flex-direction:column;
-align-items:flex-end;
-justify-content:center;
-gap:6px;
-}
-
-.install-btn{
-background:var(--gold);
-color:#090909;
-border:1px solid var(--lemon);
-border-radius:8px;
-padding:9px 12px;
-font-size:12px;
-font-weight:750;
-white-space:nowrap;
-}
-
-.install-btn:disabled{
-opacity:.7;
-cursor:default;
-}
-
+.header-actions{display:flex;flex-direction:row;align-items:center;gap:10px}
+.install-btn{background:var(--gold);color:#090909;border:1px solid var(--lemon);border-radius:8px;padding:9px 12px;font-size:12px;font-weight:750;white-space:nowrap}
+.install-btn:disabled{opacity:.7;cursor:default}
 @media(max-width:520px){
 .topbar{padding:0 16px}
-.status{font-size:9px}
 .quick-grid{grid-template-columns:1fr 1fr}
 .setting{align-items:flex-start}
 footer{font-size:9px;letter-spacing:1px}
-.header-actions{gap:5px}
+.header-actions{gap:8px}
 .install-btn{padding:8px;font-size:11px}
+.status{font-size:13px}
 }
