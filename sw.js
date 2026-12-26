@@ -1,18 +1,18 @@
-const CACHE = "shunsuke-static-v2";
+const CACHE = "shunsuke-static-v3";
 const FILES = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./operations.js",
+  "./conversation.js",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(FILES))
-  );
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)));
   self.skipWaiting();
 });
 
