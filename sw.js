@@ -1,4 +1,4 @@
-const CACHE = "shunsuke-static-v3";
+const CACHE = "shunsuke-static-v4";
 const FILES = [
   "./",
   "./index.html",
