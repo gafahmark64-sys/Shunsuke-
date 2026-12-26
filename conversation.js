@@ -3,6 +3,8 @@
 
   if (document.getElementById("shunsuke-chat-panel")) return;
 
+  const VOICE_KEY = "shunsuke_selected_voice";
+
   const style = document.createElement("style");
   style.textContent = `
     #shunsuke-chat-panel{margin:18px 0 0;padding:16px;background:#12120f;border:1px solid #504226;border-radius:16px}
@@ -32,20 +34,17 @@
       <button id="shunsuke-chat-voice" class="sh-chat-secondary" type="button">🎙 Speak</button>
       <button id="shunsuke-chat-stop" class="sh-chat-secondary" type="button">Stop speaking</button>
     </div>
-    <p class="sh-chat-note">Voice options depend on the voices installed and exposed by your device and browser. This version uses local commands and is not connected to an AI service or phone-app control.</p>
+    <p class="sh-chat-note">Voice availability depends on Chrome and your device. This version uses local commands and is not connected to an AI service or phone-app control.</p>
   `;
 
   const main = document.querySelector("main");
   const hero = document.querySelector(".hero");
-
   if (hero) hero.appendChild(panel);
   else if (main) main.prepend(panel);
   else return;
 
   const log = document.getElementById("shunsuke-chat-log");
   const input = document.getElementById("shunsuke-chat-input");
-
-  const VOICE_KEY = "shunsuke_selected_voice";
 
   function say(text, who) {
     const bubble = document.createElement("div");
@@ -67,317 +66,260 @@
 
   function getEnglishVoices() {
     if (!("speechSynthesis" in window)) return [];
-
-    return window.speechSynthesis.getVoices().filter(voice =>
-      /^en([_-]|$)/i.test(voice.lang)
+    return speechSynthesis.getVoices().filter(v =>
+      /^en([_-]|$)/i.test(v.lang)
     );
   }
 
-  function voiceIdentifier(voice) {
-    return voice.voiceURI || voice.name + "|" + voice.lang;
+  function voiceId(v) {
+    return v.voiceURI || v.name + "|" + v.lang;
   }
 
-  function getSavedVoice() {
+  function getSelectedVoice() {
+    const voices = getEnglishVoices();
+    let saved = null;
+
     try {
-      return localStorage.getItem(VOICE_KEY);
-    } catch {
-      return null;
-    }
+      saved = localStorage.getItem(VOICE_KEY);
+    } catch {}
+
+    return voices.find(v => voiceId(v) === saved) || null;
   }
 
-  function saveVoice(voice) {
+  function wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  async function loadVoices() {
+    if (!("speechSynthesis" in window)) return [];
+
+    let voices = getEnglishVoices();
+    if (voices.length) return voices;
+
+    await new Promise(resolve => {
+      let finished = false;
+
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        speechSynthesis.removeEventListener("voiceschanged", done);
+        resolve();
+      };
+
+      speechSynthesis.addEventListener("voiceschanged", done);
+      setTimeout(done, 2500);
+
+      try {
+        speechSynthesis.getVoices();
+      } catch {
+        done();
+      }
+    });
+
+    voices = getEnglishVoices();
+    if (voices.length) return voices;
+
+    await wait(1500);
+    return getEnglishVoices();
+  }
+
+  async function listVoices() {
+    const voices = await loadVoices();
+
+    if (!voices.length) {
+      return "Chrome can speak, but it is not currently providing SHUNSUKE with its list of English voices. Your default voice can still work. Please check the Android text-to-speech engine and try again later.";
+    }
+
+    const selected = getSelectedVoice();
+
+    return "English voices available to SHUNSUKE:\n" +
+      voices.map((v, i) =>
+        (i + 1) + ". " + v.name + " — " + v.lang +
+        (selected && voiceId(v) === voiceId(selected) ? " (SELECTED)" : "")
+      ).join("\n") +
+      "\n\nSelect one by typing: voice 2";
+  }
+
+  async function chooseVoice(number) {
+    const voices = await loadVoices();
+
+    if (!voices.length) {
+      return "Chrome has not provided its voice list yet. Your current default voice can still speak.";
+    }
+
+    if (number < 1 || number > voices.length) {
+      return "That number is unavailable. Type list voices to see the available choices.";
+    }
+
+    const voice = voices[number - 1];
+
     try {
-      localStorage.setItem(VOICE_KEY, voiceIdentifier(voice));
-      return true;
+      localStorage.setItem(VOICE_KEY, voiceId(voice));
     } catch {
-      return false;
+      return "I found the voice but could not save your selection on this device.";
     }
+
+    return "Voice selected successfully: " + voice.name +
+      ". I will use this voice when Chrome makes it available.";
   }
 
-  function findSavedVoice(voices) {
-    const saved = getSavedVoice();
-    if (!saved) return null;
+  async function chooseVoiceByName(name) {
+    const voices = await loadVoices();
+    if (!voices.length) return "Chrome has not provided its voice list yet.";
 
-    return voices.find(voice =>
-      voiceIdentifier(voice) === saved
-    ) || null;
-  }
-
-  function listVoices() {
-    const voices = getEnglishVoices();
-
-    if (!voices.length) {
-      return "I cannot see any English voices yet. Please wait a few seconds and try 'list voices' again. Make sure your device's text-to-speech voices are installed.";
-    }
-
-    const selected = findSavedVoice(voices);
-
-    let result = "These are the English voices currently available to SHUNSUKE:\n";
-
-    result += voices.map((voice, index) => {
-      const marker = selected &&
-        voiceIdentifier(voice) === voiceIdentifier(selected)
-        ? "  (SELECTED)"
-        : "";
-
-      return (index + 1) + ". " + voice.name +
-        " — " + voice.lang + marker;
-    }).join("\n");
-
-    result += "\n\nTo select a voice, type: voice 2";
-    result += "\nTo select by name, type: use voice: followed by its name.";
-
-    return result;
-  }
-
-  function selectVoiceByNumber(number) {
-    const voices = getEnglishVoices();
-
-    if (!voices.length) {
-      return "The voice list is not ready yet. Please try again in a few seconds.";
-    }
-
-    if (!Number.isInteger(number) || number < 1 || number > voices.length) {
-      return "That voice number is not available. Type 'list voices' to see the available numbers.";
-    }
-
-    const selected = voices[number - 1];
-
-    if (!saveVoice(selected)) {
-      return "I found the voice, but I couldn't save your selection on this device.";
-    }
-
-    return "Voice selected: " + selected.name +
-      " (" + selected.lang + "). I will use this voice when it is available.";
-  }
-
-  function selectVoiceByName(name) {
-    const voices = getEnglishVoices();
-
-    if (!voices.length) {
-      return "The voice list is not ready yet. Please try again in a few seconds.";
-    }
-
-    const requested = name.trim().toLowerCase();
-
-    if (!requested) {
-      return "Please provide a voice name after 'use voice:'.";
-    }
-
-    const matches = voices.filter(voice =>
-      voice.name.toLowerCase() === requested
+    const search = name.trim().toLowerCase();
+    const matches = voices.filter(v =>
+      v.name.toLowerCase().includes(search)
     );
 
-    if (matches.length === 1) {
-      if (!saveVoice(matches[0])) {
-        return "I found the voice, but couldn't save your selection.";
-      }
-
-      return "Voice selected: " + matches[0].name +
-        ". I will use it when it is available.";
+    if (matches.length !== 1) {
+      return matches.length
+        ? "More than one voice matches. Please select its number using the voice list."
+        : "I couldn't find that voice. Type list voices to see the available names.";
     }
 
-    const partial = voices.filter(voice =>
-      voice.name.toLowerCase().includes(requested)
-    );
-
-    if (partial.length === 1) {
-      if (!saveVoice(partial[0])) {
-        return "I found the voice, but couldn't save your selection.";
-      }
-
-      return "Voice selected: " + partial[0].name +
-        ". I will use it when it is available.";
+    try {
+      localStorage.setItem(VOICE_KEY, voiceId(matches[0]));
+    } catch {
+      return "I found the voice but could not save your selection.";
     }
 
-    if (partial.length > 1) {
-      return "I found more than one matching voice:\n" +
-        partial.map(voice => voice.name + " — " + voice.lang).join("\n") +
-        "\nPlease use the exact name or select its number.";
-    }
-
-    return "I couldn't find that voice. Type 'list voices' to see the available names.";
+    return "Voice selected successfully: " + matches[0].name + ".";
   }
 
-  function reply(message) {
+  async function reply(message) {
     const text = message.trim();
     const lower = text.toLowerCase();
 
     const notes = readStore("shunsuke_notes");
     const tasks = readStore("shunsuke_tasks");
     const operations = readStore("shunsuke_operations");
-    const openTasks = tasks.filter(task => !task.done);
+    const openTasks = tasks.filter(t => !t.done);
 
-    if (
-      lower === "list voices" ||
-      lower === "show voices" ||
-      lower === "voices"
-    ) {
-      return listVoices();
+    if (["list voices", "show voices", "voices"].includes(lower)) {
+      return await listVoices();
     }
 
     const numberMatch = lower.match(/^voice\s+(\d+)$/);
-
-    if (numberMatch) {
-      return selectVoiceByNumber(Number(numberMatch[1]));
-    }
+    if (numberMatch) return await chooseVoice(Number(numberMatch[1]));
 
     if (lower.startsWith("use voice:")) {
-      return selectVoiceByName(text.slice(10));
+      return await chooseVoiceByName(text.slice(10));
     }
 
     if (/^(hi|hello|hey|good morning|good afternoon|good evening)[!. ]*$/i.test(text)) {
       return "Good day. SHUNSUKE reporting for duty. I am ready to assist with your saved notes, tasks and operation records. What would you like me to attend to?";
     }
 
-    if (
-      lower === "help" ||
-      lower === "what can you do" ||
-      lower === "commands"
-    ) {
-      return "Certainly. These are the instructions I can handle at present:\n• show tasks\n• show notes\n• status\n• save note: [your note]\n• new task: [task]\n• list voices\n• voice 2 (select voice number)\n• use voice: [voice name]\n\nI can speak my replies when your browser supports it. Advanced reasoning and phone-app control are not connected yet.";
+    if (["help", "what can you do", "commands"].includes(lower)) {
+      return "Certainly. These are the instructions I can handle:\n• show tasks\n• show notes\n• status\n• save note: [your note]\n• new task: [task]\n• list voices\n• voice 2\n• use voice: [voice name]\n\nAdvanced reasoning and phone-app control are not connected yet.";
     }
 
-    if (lower === "status" || lower === "system status") {
-      const active = operations.filter(item => item.status === "Active").length;
-      const paused = operations.filter(item => item.status === "Paused").length;
+    if (["status", "system status"].includes(lower)) {
+      const active = operations.filter(x => x.status === "Active").length;
+      const paused = operations.filter(x => x.status === "Paused").length;
 
-      return "Certainly. Here is the current local status:\n• Saved notes: " +
-        notes.length +
+      return "Current local status:\n• Saved notes: " + notes.length +
         "\n• Open tasks: " + openTasks.length +
         "\n• Operations marked Active: " + active +
-        "\n• Operations marked Paused: " + paused +
-        "\n\nPlease note: these are status records, not proof that background work is running.";
+        "\n• Operations marked Paused: " + paused;
     }
 
-    if (lower === "show tasks" || lower === "list tasks") {
-      if (!openTasks.length) {
-        return "There are currently no open tasks in your saved list.";
-      }
-
-      return "Certainly. Here are your open tasks:\n" +
-        openTasks.slice(0, 10).map((task, i) =>
-          (i + 1) + ". " + (task.text || "Untitled task")
-        ).join("\n");
+    if (["show tasks", "list tasks"].includes(lower)) {
+      return openTasks.length
+        ? "Your open tasks:\n" + openTasks.slice(0, 10).map((t, i) =>
+            (i + 1) + ". " + (t.text || "Untitled task")
+          ).join("\n")
+        : "There are currently no open tasks.";
     }
 
-    if (
-      lower === "show notes" ||
-      lower === "list notes" ||
-      lower === "show memory"
-    ) {
-      if (!notes.length) {
-        return "There are no saved notes available at present.";
-      }
-
-      return "Certainly. Here are your saved notes:\n" +
-        notes.slice(0, 8).map((note, i) =>
-          (i + 1) + ". " + (note.text || "Untitled note")
-        ).join("\n");
+    if (["show notes", "list notes", "show memory"].includes(lower)) {
+      return notes.length
+        ? "Your saved notes:\n" + notes.slice(0, 8).map((n, i) =>
+            (i + 1) + ". " + (n.text || "Untitled note")
+          ).join("\n")
+        : "There are no saved notes available.";
     }
 
     if (lower.startsWith("save note:")) {
       const value = text.slice(10).trim();
-
-      if (!value) {
-        return "Of course. Please provide the note after the words 'save note:'.";
-      }
-
+      if (!value) return "Please provide the note after 'save note:'.";
       notes.unshift({
         id: "chat-" + Date.now(),
         text: value,
         created: new Date().toLocaleString()
       });
-
       try {
         localStorage.setItem("shunsuke_notes", JSON.stringify(notes));
+        return "Your note has been saved on this device.";
       } catch {
         return "I couldn't save that note. Device storage may be unavailable or full.";
       }
-
-      return "Your note has been saved on this device. Is there anything else you would like me to record?";
     }
 
     if (lower.startsWith("new task:")) {
       const value = text.slice(9).trim();
-
-      if (!value) {
-        return "Certainly. Please provide the task after the words 'new task:'.";
-      }
-
+      if (!value) return "Please provide the task after 'new task:'.";
       tasks.unshift({
         id: "chat-" + Date.now(),
         text: value,
         done: false,
         created: new Date().toLocaleString()
       });
-
       try {
         localStorage.setItem("shunsuke_tasks", JSON.stringify(tasks));
+        return "The task has been added to your local task list.";
       } catch {
         return "I couldn't save that task. Device storage may be unavailable or full.";
       }
-
-      return "The task has been added to your local task list. I am ready for your next instruction.";
     }
 
     return "I have received your instruction, but I cannot carry it out with my current capabilities. Please try 'help' to review the commands available. I will not claim to have completed an action I cannot perform.";
   }
 
   function speak(text) {
-    if (
-      !("speechSynthesis" in window) ||
-      !("SpeechSynthesisUtterance" in window)
-    ) {
-      say("Speech playback is not supported in this browser. You can still read my reply on screen.", "assistant");
-      return;
-    }
+    if (!("speechSynthesis" in window) ||
+        !("SpeechSynthesisUtterance" in window)) return;
+
+    speechSynthesis.cancel();
 
     const voices = getEnglishVoices();
-    const selected = findSavedVoice(voices);
+    const selected = getSelectedVoice();
 
-    const preferred = selected ||
-      voices.find(voice =>
-        /male|daniel|david|james|george|mark|thomas|aaron|oliver/i.test(voice.name)
-      ) ||
-      voices[0] ||
-      null;
-
-    window.speechSynthesis.cancel();
+    const voice = selected ||
+      voices.find(v => /daniel|david|james|george|mark|thomas|aaron|oliver/i.test(v.name)) ||
+      voices[0] || null;
 
     const utterance = new SpeechSynthesisUtterance(text);
-
-    utterance.voice = preferred;
-    utterance.lang = preferred ? preferred.lang : "en-GH";
+    utterance.voice = voice;
+    utterance.lang = voice ? voice.lang : "en-GH";
     utterance.rate = 0.94;
     utterance.pitch = 0.95;
     utterance.volume = 1;
 
-    window.speechSynthesis.speak(utterance);
+    speechSynthesis.speak(utterance);
   }
 
-  function sendMessage() {
+  async function sendMessage() {
     const message = input.value.trim();
-
     if (!message) return;
 
     say(message, "user");
     input.value = "";
 
-    const answer = reply(message);
-    say(answer, "assistant");
+    const sendButton = document.getElementById("shunsuke-chat-send");
+    sendButton.disabled = true;
 
-    const lower = message.toLowerCase();
-
-    const voiceCommand =
-      lower === "list voices" ||
-      lower === "show voices" ||
-      lower === "voices" ||
-      /^voice\s+\d+$/.test(lower) ||
-      lower.startsWith("use voice:");
-
-    if (!voiceCommand) {
+    try {
+      const answer = await reply(message);
+      say(answer, "assistant");
       speak(answer);
+    } catch (error) {
+      const answer = "I couldn't complete that command. Please try again.";
+      say(answer, "assistant");
+      speak(answer);
+    } finally {
+      sendButton.disabled = false;
     }
   }
 
@@ -393,23 +335,20 @@
 
   document.getElementById("shunsuke-chat-stop")
     .addEventListener("click", () => {
-      if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-      }
+      if ("speechSynthesis" in window) speechSynthesis.cancel();
     });
 
   document.getElementById("shunsuke-chat-voice")
     .addEventListener("click", () => {
-      const SpeechRecognition =
-        window.SpeechRecognition ||
+      const Recognition = window.SpeechRecognition ||
         window.webkitSpeechRecognition;
 
-      if (!SpeechRecognition) {
-        say("Voice input isn't supported in this browser. Please type your instruction instead.", "assistant");
+      if (!Recognition) {
+        say("Voice input isn't supported here. Please type your instruction.", "assistant");
         return;
       }
 
-      const recognition = new SpeechRecognition();
+      const recognition = new Recognition();
       recognition.lang = "en-GH";
       recognition.interimResults = false;
 
@@ -425,18 +364,15 @@
       try {
         recognition.start();
       } catch {
-        say("Voice input could not start. Please try again or type your instruction.", "assistant");
+        say("Voice input could not start. Please try again.", "assistant");
       }
     });
 
   if ("speechSynthesis" in window) {
-    window.speechSynthesis.onvoiceschanged = () => {
-      window.speechSynthesis.getVoices();
-    };
+    speechSynthesis.addEventListener("voiceschanged", () => {
+      speechSynthesis.getVoices();
+    });
   }
 
-  say(
-    "Good day. SHUNSUKE reporting for duty. I am ready to assist. Please tell me what you would like me to attend to.",
-    "assistant"
-  );
+  say("Good day. SHUNSUKE reporting for duty. I am ready to assist. Please tell me what you would like me to attend to.", "assistant");
 })();
