@@ -1,3 +1,4 @@
+
 const $ = (id) => document.getElementById(id);
 
 const read = (key, fallback) => {
@@ -175,7 +176,10 @@ function command() {
   const lower = value.toLowerCase();
   if (!value) return;
 
-  if (lower === "show tasks" || lower === "open tasks") {
+  if (lower === "help" || lower === "commands" || lower === "what can you do") {
+    $("commandHint").textContent =
+      "Commands: show tasks, show notes, save note: your text, new task: your task.";
+  } else if (lower === "show tasks" || lower === "open tasks") {
     showTab("tasks");
     $("commandHint").textContent =
       `You have ${tasks.filter((task) => !task.done).length} open task(s).`;
@@ -190,7 +194,7 @@ function command() {
       showTab("memory");
       $("commandHint").textContent = "Note saved on this device.";
     } else {
-      $("commandHint").textContent = "Add text after “save note:”.";
+      $("commandHint").textContent = "Add text after save note:.";
     }
   } else if (lower.startsWith("new task:")) {
     const text = value.slice(9).trim();
@@ -202,12 +206,13 @@ function command() {
       showTab("tasks");
       $("commandHint").textContent = "Task added.";
     } else {
-      $("commandHint").textContent = "Add text after “new task:”.";
+      $("commandHint").textContent = "Add text after new task:.";
     }
   } else {
     $("commandHint").textContent =
-      "Try “show tasks”, “show notes”, “save note: …”, or “new task: …”.";
+      "Command not recognised. Type help to see available commands.";
   }
+
   input.value = "";
 }
 
@@ -248,7 +253,7 @@ $("voiceBtn").addEventListener("click", () => {
     $("commandHint").textContent = "Listening…";
   } catch {
     $("commandHint").textContent =
-      "Voice input could not start. Please type your command.";
+      "Voice input could not start. Please type a command.";
   }
 });
 
