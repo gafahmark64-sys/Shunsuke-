@@ -1,4 +1,3 @@
-
 const $ = (id) => document.getElementById(id);
 
 const read = (key, fallback) => {
@@ -98,9 +97,9 @@ function render() {
       <article class="item ${task.done ? "done" : ""}">
         <input class="check" type="checkbox" data-done="${esc(task.id)}"
           ${task.done ? "checked" : ""} aria-label="Complete task">
-        <div class="item-main">
+        <div class="item-main task-open" data-open-task="${esc(task.id)}" role="button" tabindex="0" aria-label="View task details">
           <p>${esc(task.text)}</p>
-          <small>${esc(task.created)}</small>
+          <small>${esc(task.created)} · Tap for details</small>
         </div>
         <div class="item-actions">
           <button type="button" class="danger" data-del-task="${esc(task.id)}">Delete</button>
@@ -109,7 +108,59 @@ function render() {
     : '<p class="muted">No tasks yet.</p>';
 }
 
+function openTaskDetails(id) {
+  const task = tasks.find((item) => item.id === id);
+  if (!task) return;
+
+  let dialog = $("taskDetailsDialog");
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.id = "taskDetailsDialog";
+    dialog.style.cssText = "width:min(92%,480px);border:1px solid #c7a35b;border-radius:16px;background:#141414;color:#f5f1e7;padding:22px;box-shadow:0 20px 60px #000";
+    dialog.innerHTML = `
+      <h2 style="font:26px Georgia,serif;color:#d6ef62;margin:0 0 14px">Task details</h2>
+      <p id="taskDetailsText" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5"></p>
+      <small id="taskDetailsDate" style="color:#a8a59c"></small>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:22px">
+        <button type="button" id="taskDetailsToggle">Mark complete</button>
+        <button type="button" class="danger" id="taskDetailsDelete">Delete task</button>
+        <button type="button" class="secondary" id="taskDetailsClose">Close</button>
+      </div>`;
+    document.body.appendChild(dialog);
+
+    $("taskDetailsClose").addEventListener("click", () => dialog.close());
+
+    $("taskDetailsToggle").addEventListener("click", () => {
+      const current = tasks.find((item) => item.id === dialog.dataset.taskId);
+      if (!current) return;
+      current.done = !current.done;
+      save();
+      dialog.close();
+    });
+
+    $("taskDetailsDelete").addEventListener("click", () => {
+      const idToDelete = dialog.dataset.taskId;
+      tasks = tasks.filter((item) => item.id !== idToDelete);
+      save();
+      dialog.close();
+    });
+  }
+
+  dialog.dataset.taskId = task.id;
+  $("taskDetailsText").textContent = task.text;
+  $("taskDetailsDate").textContent = "Added: " + task.created;
+  $("taskDetailsToggle").textContent = task.done ? "Reopen task" : "Mark complete";
+
+  if (!dialog.open) dialog.showModal();
+}
+
 document.addEventListener("click", (event) => {
+  const openTask = event.target.closest("[data-open-task]");
+  if (openTask) {
+    openTaskDetails(openTask.dataset.openTask);
+    return;
+  }
+
   const target = event.target.closest("button");
   if (!target) return;
 
@@ -121,13 +172,23 @@ document.addEventListener("click", (event) => {
     notes = notes.filter((note) => note.id !== delNote);
     save();
   }
+
   if (delTask) {
     tasks = tasks.filter((task) => task.id !== delTask);
     save();
   }
+
   if (reveal) {
     const note = notes.find((item) => item.id === reveal);
     if (note) window.alert(note.text);
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  const openTask = event.target.closest("[data-open-task]");
+  if (openTask && (event.key === "Enter" || event.key === " ")) {
+    event.preventDefault();
+    openTaskDetails(openTask.dataset.openTask);
   }
 });
 
@@ -149,9 +210,11 @@ $("exportBtn").addEventListener("click", () => {
     tasks,
     exported: new Date().toISOString()
   };
+
   const blob = new Blob([JSON.stringify(backup, null, 2)], {
     type: "application/json"
   });
+
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -217,6 +280,7 @@ function command() {
 }
 
 $("runCommand").addEventListener("click", command);
+
 $("commandInput").addEventListener("keydown", (event) => {
   if (event.key === "Enter") command();
 });
@@ -234,14 +298,17 @@ $("voiceBtn").addEventListener("click", () => {
   const recognition = new SpeechRecognition();
   recognition.lang = "en-GH";
   recognition.interimResults = false;
+
   recognition.onresult = (event) => {
     $("commandInput").value = event.results[0][0].transcript;
     command();
   };
+
   recognition.onerror = () => {
     $("commandHint").textContent =
       "Voice input did not work. Please type your command.";
   };
+
   recognition.onend = () => {
     if ($("commandHint").textContent === "Listening…") {
       $("commandHint").textContent = "Voice input ended. You can type a command.";
