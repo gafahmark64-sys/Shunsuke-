@@ -30,13 +30,18 @@ const save = () => {
 
 const esc = (value) =>
   String(value).replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
   }[char]));
 
 function showTab(name) {
   document.querySelectorAll(".panel").forEach((panel) => {
     panel.classList.toggle("hidden", panel.id !== name);
   });
+
   document.querySelectorAll(".tab").forEach((button) => {
     button.classList.toggle("active", button.dataset.tab === name);
   });
@@ -54,7 +59,13 @@ $("noteForm").addEventListener("submit", (event) => {
   event.preventDefault();
   const text = $("noteInput").value.trim();
   if (!text) return;
-  notes.unshift({ id: makeId(), text, created: new Date().toLocaleString() });
+
+  notes.unshift({
+    id: makeId(),
+    text,
+    created: new Date().toLocaleString()
+  });
+
   $("noteInput").value = "";
   save();
   $("commandHint").textContent = "Note saved on this device.";
@@ -64,20 +75,29 @@ $("taskForm").addEventListener("submit", (event) => {
   event.preventDefault();
   const text = $("taskInput").value.trim();
   if (!text) return;
+
   tasks.unshift({
-    id: makeId(), text, done: false, created: new Date().toLocaleString()
+    id: makeId(),
+    text,
+    done: false,
+    created: new Date().toLocaleString()
   });
+
   $("taskInput").value = "";
   save();
 });
 
 function render() {
   $("noteCount").textContent = notes.length;
-  $("taskCount").textContent = tasks.filter((task) => !task.done).length;
+  $("taskCount").textContent =
+    tasks.filter((task) => !task.done).length;
+
   $("homeNotes").textContent = notes.length;
-  $("homeTasks").textContent = tasks.filter((task) => !task.done).length;
+  $("homeTasks").textContent =
+    tasks.filter((task) => !task.done).length;
 
   const hide = $("hidePreviews").checked;
+
   $("notesList").innerHTML = notes.length
     ? notes.map((note) => `
       <article class="item">
@@ -87,7 +107,8 @@ function render() {
         </div>
         <div class="item-actions">
           <button type="button" data-reveal="${esc(note.id)}">Reveal</button>
-          <button type="button" class="danger" data-del-note="${esc(note.id)}">Delete</button>
+          <button type="button" class="danger"
+            data-del-note="${esc(note.id)}">Delete</button>
         </div>
       </article>`).join("")
     : '<p class="muted">No notes saved yet.</p>';
@@ -95,14 +116,21 @@ function render() {
   $("tasksList").innerHTML = tasks.length
     ? tasks.map((task) => `
       <article class="item ${task.done ? "done" : ""}">
-        <input class="check" type="checkbox" data-done="${esc(task.id)}"
-          ${task.done ? "checked" : ""} aria-label="Complete task">
-        <div class="item-main task-open" data-open-task="${esc(task.id)}" role="button" tabindex="0" aria-label="View task details">
+        <input class="check" type="checkbox"
+          data-done="${esc(task.id)}"
+          ${task.done ? "checked" : ""}
+          aria-label="Complete task">
+
+        <div class="item-main">
           <p>${esc(task.text)}</p>
-          <small>${esc(task.created)} · Tap for details</small>
+          <small>${esc(task.created)}</small>
         </div>
+
         <div class="item-actions">
-          <button type="button" class="danger" data-del-task="${esc(task.id)}">Delete</button>
+          <button type="button"
+            data-open-task="${esc(task.id)}">Details</button>
+          <button type="button" class="danger"
+            data-del-task="${esc(task.id)}">Delete</button>
         </div>
       </article>`).join("")
     : '<p class="muted">No tasks yet.</p>';
@@ -113,26 +141,51 @@ function openTaskDetails(id) {
   if (!task) return;
 
   let dialog = $("taskDetailsDialog");
+
   if (!dialog) {
     dialog = document.createElement("dialog");
     dialog.id = "taskDetailsDialog";
-    dialog.style.cssText = "width:min(92%,480px);border:1px solid #c7a35b;border-radius:16px;background:#141414;color:#f5f1e7;padding:22px;box-shadow:0 20px 60px #000";
+
+    dialog.style.cssText =
+      "width:min(92%,480px);border:1px solid #c7a35b;" +
+      "border-radius:16px;background:#141414;color:#f5f1e7;" +
+      "padding:22px;box-shadow:0 20px 60px #000";
+
     dialog.innerHTML = `
-      <h2 style="font:26px Georgia,serif;color:#d6ef62;margin:0 0 14px">Task details</h2>
-      <p id="taskDetailsText" style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5"></p>
+      <h2 style="font:26px Georgia,serif;color:#d6ef62;margin:0 0 14px">
+        Task details
+      </h2>
+
+      <p id="taskDetailsText"
+        style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5">
+      </p>
+
       <small id="taskDetailsDate" style="color:#a8a59c"></small>
+
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:22px">
         <button type="button" id="taskDetailsToggle">Mark complete</button>
-        <button type="button" class="danger" id="taskDetailsDelete">Delete task</button>
-        <button type="button" class="secondary" id="taskDetailsClose">Close</button>
-      </div>`;
+        <button type="button" class="danger" id="taskDetailsDelete">
+          Delete task
+        </button>
+        <button type="button" class="secondary" id="taskDetailsClose">
+          Close
+        </button>
+      </div>
+    `;
+
     document.body.appendChild(dialog);
 
-    $("taskDetailsClose").addEventListener("click", () => dialog.close());
+    $("taskDetailsClose").addEventListener("click", () => {
+      dialog.close();
+    });
 
     $("taskDetailsToggle").addEventListener("click", () => {
-      const current = tasks.find((item) => item.id === dialog.dataset.taskId);
+      const current = tasks.find(
+        (item) => item.id === dialog.dataset.taskId
+      );
+
       if (!current) return;
+
       current.done = !current.done;
       save();
       dialog.close();
@@ -140,6 +193,7 @@ function openTaskDetails(id) {
 
     $("taskDetailsDelete").addEventListener("click", () => {
       const idToDelete = dialog.dataset.taskId;
+
       tasks = tasks.filter((item) => item.id !== idToDelete);
       save();
       dialog.close();
@@ -149,20 +203,21 @@ function openTaskDetails(id) {
   dialog.dataset.taskId = task.id;
   $("taskDetailsText").textContent = task.text;
   $("taskDetailsDate").textContent = "Added: " + task.created;
-  $("taskDetailsToggle").textContent = task.done ? "Reopen task" : "Mark complete";
+
+  $("taskDetailsToggle").textContent =
+    task.done ? "Reopen task" : "Mark complete";
 
   if (!dialog.open) dialog.showModal();
 }
 
 document.addEventListener("click", (event) => {
-  const openTask = event.target.closest("[data-open-task]");
-  if (openTask) {
-    openTaskDetails(openTask.dataset.openTask);
-    return;
-  }
-
   const target = event.target.closest("button");
   if (!target) return;
+
+  if (target.dataset.openTask) {
+    openTaskDetails(target.dataset.openTask);
+    return;
+  }
 
   const delNote = target.dataset.delNote;
   const delTask = target.dataset.delTask;
@@ -184,18 +239,12 @@ document.addEventListener("click", (event) => {
   }
 });
 
-document.addEventListener("keydown", (event) => {
-  const openTask = event.target.closest("[data-open-task]");
-  if (openTask && (event.key === "Enter" || event.key === " ")) {
-    event.preventDefault();
-    openTaskDetails(openTask.dataset.openTask);
-  }
-});
-
 document.addEventListener("change", (event) => {
   const id = event.target.dataset.done;
   if (!id) return;
+
   const task = tasks.find((item) => item.id === id);
+
   if (task) {
     task.done = event.target.checked;
     save();
@@ -211,22 +260,28 @@ $("exportBtn").addEventListener("click", () => {
     exported: new Date().toISOString()
   };
 
-  const blob = new Blob([JSON.stringify(backup, null, 2)], {
-    type: "application/json"
-  });
+  const blob = new Blob(
+    [JSON.stringify(backup, null, 2)],
+    { type: "application/json" }
+  );
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
+
   link.href = url;
   link.download = "shunsuke-backup.json";
+
   document.body.appendChild(link);
   link.click();
   link.remove();
+
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 });
 
 $("clearBtn").addEventListener("click", () => {
-  if (window.confirm("Delete all SHUNSUKE notes and tasks from this browser? This cannot be undone.")) {
+  if (window.confirm(
+    "Delete all SHUNSUKE notes and tasks from this browser? This cannot be undone."
+  )) {
     notes = [];
     tasks = [];
     save();
@@ -237,40 +292,64 @@ function command() {
   const input = $("commandInput");
   const value = input.value.trim();
   const lower = value.toLowerCase();
+
   if (!value) return;
 
-  if (lower === "help" || lower === "commands" || lower === "what can you do") {
+  if (
+    lower === "help" ||
+    lower === "commands" ||
+    lower === "what can you do"
+  ) {
     $("commandHint").textContent =
       "Commands: show tasks, show notes, save note: your text, new task: your task.";
+
   } else if (lower === "show tasks" || lower === "open tasks") {
     showTab("tasks");
+
     $("commandHint").textContent =
       `You have ${tasks.filter((task) => !task.done).length} open task(s).`;
+
   } else if (lower === "show notes" || lower === "open memory") {
     showTab("memory");
-    $("commandHint").textContent = `You have ${notes.length} saved note(s).`;
+
+    $("commandHint").textContent =
+      `You have ${notes.length} saved note(s).`;
+
   } else if (lower.startsWith("save note:")) {
     const text = value.slice(10).trim();
+
     if (text) {
-      notes.unshift({ id: makeId(), text, created: new Date().toLocaleString() });
+      notes.unshift({
+        id: makeId(),
+        text,
+        created: new Date().toLocaleString()
+      });
+
       save();
       showTab("memory");
       $("commandHint").textContent = "Note saved on this device.";
     } else {
       $("commandHint").textContent = "Add text after save note:.";
     }
+
   } else if (lower.startsWith("new task:")) {
     const text = value.slice(9).trim();
+
     if (text) {
       tasks.unshift({
-        id: makeId(), text, done: false, created: new Date().toLocaleString()
+        id: makeId(),
+        text,
+        done: false,
+        created: new Date().toLocaleString()
       });
+
       save();
       showTab("tasks");
       $("commandHint").textContent = "Task added.";
     } else {
       $("commandHint").textContent = "Add text after new task:.";
     }
+
   } else {
     $("commandHint").textContent =
       "Command not recognised. Type help to see available commands.";
@@ -311,7 +390,8 @@ $("voiceBtn").addEventListener("click", () => {
 
   recognition.onend = () => {
     if ($("commandHint").textContent === "Listening…") {
-      $("commandHint").textContent = "Voice input ended. You can type a command.";
+      $("commandHint").textContent =
+        "Voice input ended. You can type a command.";
     }
   };
 
