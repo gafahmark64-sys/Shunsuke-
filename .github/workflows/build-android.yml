@@ -38,8 +38,10 @@ jobs:
           cp index.html app.js operations.js conversation.js styles.css manifest.json www/
           cp icon-192.png www/icons/icon-192.png
           cp icon-512.png www/icons/icon-512.png
+
           npm init -y
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor-community/text-to-speech@6.0.0 esbuild
+
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.shunsuke.assistant",
@@ -47,6 +49,105 @@ jobs:
             "webDir": "www"
           }
           EOF
+
+          cat > native-tts-entry.js <<'EOF'
+          import { TextToSpeech } from "@capacitor-community/text-to-speech";
+          window.SHUNSUKE_NATIVE_TTS = TextToSpeech;
+          EOF
+
+          npx esbuild native-tts-entry.js --bundle --format=iife --outfile=www/native-tts.js
+
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          page = Path("www/index.html")
+          html = page.read_text()
+          pattern = r'(<script\b[^>]*src=["\']conversation\.js["\'][^>]*>\s*</script>)'
+          html, count = re.subn(
+              pattern,
+              lambda _: '  <script src="native-tts.js"></script>\n  <script src="conversation.js"></script>',
+              html,
+              count=1
+          )
+          if count != 1:
+              raise SystemExit("Could not find conversation.js script tag in index.html")
+          page.write_text(html)
+
+          source_file = Path("www/conversation.js")
+          source = source_file.read_text()
+
+          start = source.index("  function speak(text) {")
+          end = source.index("\n  async function sendMessage()", start)
+
+          new_speak = '''  async function speak(text) {
+            if (window.SHUNSUKE_NATIVE_TTS) {
+              try {
+                await window.SHUNSUKE_NATIVE_TTS.stop();
+                await window.SHUNSUKE_NATIVE_TTS.speak({
+                  text,
+                  lang: "en-US",
+                  rate: 0.94,
+                  pitch: 0.95,
+                  volume: 1,
+                  queueStrategy: 0
+                });
+                return;
+              } catch (error) {
+                console.warn("Native speech unavailable; trying browser speech.", error);
+              }
+            }
+
+            if (!("speechSynthesis" in window) ||
+                !("SpeechSynthesisUtterance" in window)) return;
+
+            speechSynthesis.cancel();
+
+            const voices = getEnglishVoices();
+            const selected = getSelectedVoice();
+            const voice = selected ||
+              voices.find(v => /daniel|david|james|george|mark|thomas|aaron|oliver/i.test(v.name)) ||
+              voices[0] || null;
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.voice = voice;
+            utterance.lang = voice ? voice.lang : "en-US";
+            utterance.rate = 0.94;
+            utterance.pitch = 0.95;
+            utterance.volume = 1;
+
+            speechSynthesis.speak(utterance);
+          }
+
+          async function stopSpeech() {
+            if (window.SHUNSUKE_NATIVE_TTS) {
+              try {
+                await window.SHUNSUKE_NATIVE_TTS.stop();
+              } catch (error) {
+                console.warn("Native speech stop failed.", error);
+              }
+            }
+            if ("speechSynthesis" in window) speechSynthesis.cancel();
+          }
+          '''
+
+          source = source[:start] + new_speak + source[end:]
+
+                    old_stop = '''  document.getElementById("shunsuke-chat-stop")
+      .addEventListener("click", () => {
+        if ("speechSynthesis" in window) speechSynthesis.cancel();
+      });'''
+
+          new_stop = '''  document.getElementById("shunsuke-chat-stop")
+      .addEventListener("click", stopSpeech);'''
+
+          if old_stop not in source:
+              raise SystemExit("Could not find the existing Stop speaking handler")
+          source = source.replace(old_stop, new_stop, 1)
+
+          source_file.write_text(source)
+          print("Native speech support prepared successfully.")
+          PY
 
       - name: Create Android project
         run: npx cap add android
