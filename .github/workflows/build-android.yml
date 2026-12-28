@@ -1,3 +1,4 @@
+
 name: Build SHUNSUKE APK
 
 on:
@@ -133,7 +134,7 @@ jobs:
 
           source = source[:start] + new_speak + source[end:]
 
-                    old_stop = '''  document.getElementById("shunsuke-chat-stop")
+          old_stop = '''  document.getElementById("shunsuke-chat-stop")
       .addEventListener("click", () => {
         if ("speechSynthesis" in window) speechSynthesis.cancel();
       });'''
