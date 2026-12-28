@@ -1,3 +1,4 @@
+
 name: Build SHUNSUKE APK
 
 on:
@@ -20,6 +21,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -63,15 +65,19 @@ jobs:
 
           page = Path("www/index.html")
           html = page.read_text()
+
           pattern = r'(<script\b[^>]*src=["\']conversation\.js["\'][^>]*>\s*</script>)'
+
           html, count = re.subn(
               pattern,
               lambda _: '  <script src="native-tts.js"></script>\n  <script src="conversation.js"></script>',
               html,
               count=1
           )
+
           if count != 1:
               raise SystemExit("Could not find conversation.js script tag in index.html")
+
           page.write_text(html)
 
           source_file = Path("www/conversation.js")
@@ -127,23 +133,34 @@ jobs:
                 console.warn("Native speech stop failed.", error);
               }
             }
+
             if ("speechSynthesis" in window) speechSynthesis.cancel();
           }
           '''
 
           source = source[:start] + new_speak + source[end:]
 
-          old_stop = '''  document.getElementById("shunsuke-chat-stop")
-      .addEventListener("click", () => {
-        if ("speechSynthesis" in window) speechSynthesis.cancel();
-      });'''
+          stop_pattern = (
+              r'document\.getElementById\("shunsuke-chat-stop"\)'
+              r'\s*\.addEventListener\("click",\s*\(\)\s*=>\s*\{'
+              r'\s*if\s*\("speechSynthesis"\s+in\s+window\)'
+              r'\s*speechSynthesis\.cancel\(\);\s*\}\);'
+          )
 
-          new_stop = '''  document.getElementById("shunsuke-chat-stop")
-      .addEventListener("click", stopSpeech);'''
+          replacement = (
+              'document.getElementById("shunsuke-chat-stop")\n'
+              '      .addEventListener("click", stopSpeech);'
+          )
 
-          if old_stop not in source:
+          source, stop_count = re.subn(
+              stop_pattern,
+              lambda _: replacement,
+              source,
+              count=1
+          )
+
+          if stop_count != 1:
               raise SystemExit("Could not find the existing Stop speaking handler")
-          source = source.replace(old_stop, new_stop, 1)
 
           source_file.write_text(source)
           print("Native speech support prepared successfully.")
